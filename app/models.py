@@ -1,27 +1,44 @@
+from __future__ import annotations
+
 import uuid
-from sqlalchemy import Column, String, DateTime, ForeignKey
-from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import relationship
-from datetime import datetime
+from datetime import datetime, timezone
+
+from sqlalchemy import DateTime, ForeignKey, String, Uuid
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.database import Base
 
+
 class User(Base):
-  __tablename__ = "users"
+    __tablename__ = "users"
 
-  id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
-  email = Column(String, unique=True, index=True, nullable=False)
-  password_hash = Column(String, nullable=False)
-  created_at = Column(DateTime, default=datetime.utcnow)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
 
-  trusted_contacts = relationship("TrustedContact", back_populates="owner")
+    trusted_contacts: Mapped[list[TrustedContact]] = relationship(
+        back_populates="owner",
+        cascade="all, delete-orphan",
+    )
+
 
 class TrustedContact(Base):
-  __tablename__ = "trusted_contacts"
+    __tablename__ = "trusted_contacts"
 
-  id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
-  user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
-  name = Column(String, nullable=False)
-  phone_number = Column(String, nullable=False)
-  email = Column(String, nullable=True)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    phone_number: Mapped[str] = mapped_column(String(32), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True)
 
-  owner = relationship("User", back_populates="trusted_contacts")
+    owner: Mapped[User] = relationship(back_populates="trusted_contacts")

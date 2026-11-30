@@ -4,19 +4,23 @@ venv/
 env/
 
 # Python Cache
-_pycache_/
+__pycache__/
 *.pyc
 *.pyo
 
 # Environment Variables (Secrets)
 .env
 .env.local
+.env.*
+!.env.example
 
 #IDE settings
 .vscode/
 .idea/
 
 #OS files
-.DS_store
+.DS_Store
 Thumbs.db
+safewalk.db
+*.db
 

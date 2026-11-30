@@ -1,18 +1,38 @@
+import logging
+from collections.abc import Iterator
+
+from fastapi import HTTPException
 from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-SQLALCHEMY_DATABASE_URL = "postgresql://safewalk_user:123456789@localhost:5432/safewalk_db"
+from app.config import DATABASE_URL
 
-engine = create_engine(SQLALCHEMY_DATABASE_URL)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+logger = logging.getLogger(__name__)
 
-Base = declarative_base()
+connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+engine = create_engine(DATABASE_URL, connect_args=connect_args)
+SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
-def get_db():
-  db = SessionLocal()
-  try:
-    yield db
-  finally:
-     db.close()
+
+class Base(DeclarativeBase):
+    pass
+
+
+def get_db() -> Iterator[Session]:
+    db: Session | None = None
+    try:
+        db = SessionLocal()
+        yield db
+    except SQLAlchemyError as exc:
+        if db is not None:
+            db.rollback()
+        logger.exception("Database operation failed")
+        raise HTTPException(
+            status_code=503,
+            detail="Database temporarily unavailable",
+        ) from exc
+    finally:
+        if db is not None:
+            db.close()
 

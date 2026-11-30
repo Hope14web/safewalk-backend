@@ -1,14 +1,28 @@
-from datatime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from uuid import UUID
+
 from jose import JWTError, jwt
 
-SECRET_KEY = "d2a759c29be26e6307b489074247a4b86de600efa289b438b851f0f428fe7edb"
+from app.config import ACCESS_TOKEN_EXPIRE_MINUTES, get_secret_key
+
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
-def create_access_token(data: dict):
-  to_encode = data.copy()
-  expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-  to_encode.update({"exp": expire})
 
-  encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-  return encoded_jwt
+def create_access_token(subject: UUID) -> str:
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    return jwt.encode(
+        {"sub": str(subject), "exp": expires_at},
+        get_secret_key(),
+        algorithm=ALGORITHM,
+    )
+
+
+def decode_access_token(token: str) -> UUID:
+    claims = jwt.decode(token, get_secret_key(), algorithms=[ALGORITHM])
+    subject = claims.get("sub")
+    if not isinstance(subject, str) or "exp" not in claims:
+        raise JWTError("Token is missing required claims")
+    try:
+        return UUID(subject)
+    except ValueError as exc:
+        raise JWTError("Token subject is invalid") from exc

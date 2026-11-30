@@ -1,14 +1,24 @@
+from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator
+
 from fastapi import FastAPI
-from app.database import engine, Base
-from app import models
-from app.routers import auth
 
-Base.metadata.create_all(bind=engine)
+from app.config import get_secret_key
+from app.routers import auth, contacts
 
-app = FastAPI(title="Safewalk API")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
+    get_secret_key()
+    yield
+
+
+app = FastAPI(title="Safewalk API", lifespan=lifespan)
 
 app.include_router(auth.router)
+app.include_router(contacts.router)
+
 
 @app.get("/")
-def read_root():
-  return {"message": "Safewalk backend is running!"}
+def read_root() -> dict[str, str]:
+    return {"message": "Safewalk backend is running!"}
